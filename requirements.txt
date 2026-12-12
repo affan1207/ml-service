@@ -2,5 +2,7 @@ fastapi
 uvicorn
 pandas
 scikit-learn
-xgboost
 joblib
+# CPU-only XGBoost. The plain "xgboost" package also installs ~200MB of
+# NVIDIA GPU libraries, which pushes the function past Vercel's size limit.
+xgboost-cpu

@@ -1,12 +1,43 @@
+import os
+from pathlib import Path
+from typing import Optional
+
 import joblib
 import pandas as pd
-from typing import Optional
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 app = FastAPI(title="STREAM ML Inference Service (PUE / WUE)", version="1.0.0")
 
-pue_wue_bundle = joblib.load("artifacts/pue_wue_quantile_bundle.joblib")
+# CORS: comma-separated list in ALLOWED_ORIGINS (Vercel env var).
+# Backend -> ML calls are server-to-server and don't need CORS; this is for browsers.
+_origins = [
+    o.strip().rstrip("/")
+    for o in os.getenv(
+        "ALLOWED_ORIGINS",
+        "https://streamfrontend-pi.vercel.app,https://stream-backend-eta.vercel.app,http://localhost:5173",
+    ).split(",")
+    if o.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Resolve the model path from this file, not the working directory,
+# so it works locally and on Vercel.
+BASE_DIR = Path(__file__).resolve().parent.parent
+MODEL_PATH = BASE_DIR / "artifacts" / "pue_wue_quantile_bundle.joblib"
+pue_wue_bundle = joblib.load(MODEL_PATH)
+
+
+@app.get("/")
+def root():
+    return {"service": "stream-ml-service", "status": "ok", "docs": "/docs"}
 
 
 class FacilityReadingRequest(BaseModel):
